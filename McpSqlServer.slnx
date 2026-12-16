@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/McpSqlServer.Server/McpSqlServer.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/McpSqlServer.IntegrationTests/McpSqlServer.IntegrationTests.csproj" />
+    <Project Path="tests/McpSqlServer.UnitTests/McpSqlServer.UnitTests.csproj" />
+  </Folder>
+</Solution>
