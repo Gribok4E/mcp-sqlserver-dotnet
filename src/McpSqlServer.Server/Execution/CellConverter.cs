@@ -48,6 +48,11 @@ internal sealed class CellConverter(int maxCharacters)
             return JsonValue.Create(ReadBinary(reader, ordinal));
         }
 
+        if (sqlType is "money" or "smallmoney")
+        {
+            return JsonValue.Create(reader.GetDecimal(ordinal));
+        }
+
         if (type == typeof(decimal))
         {
             return ReadDecimal(reader.GetSqlDecimal(ordinal));
