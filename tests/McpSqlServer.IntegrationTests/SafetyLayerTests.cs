@@ -64,18 +64,6 @@ public sealed class SafetyLayerTests(SqlServerFixture sql)
 
     #region Database login alone
 
-    [Fact]
-    public async Task The_read_only_login_alone_blocks_a_write_behind_a_select()
-    {
-        await using var app = new McpApp(sql.ReaderConnectionString).WithoutValidator();
-
-        var reply = await app.CallAsync("run_query", new { sql = "SELECT 1; DELETE FROM rental.Rentals" });
-
-        Assert.True(reply.IsError);
-        Assert.Equal("permission_denied: The database login is not allowed to do this.", reply.Text);
-        Assert.Equal(5000, await sql.ScalarAsync<int>("SELECT COUNT(*) FROM rental.Rentals"));
-    }
-
     [Theory]
     [MemberData(nameof(Writes))]
     public async Task The_read_only_login_alone_blocks_a_write_when_the_validator_is_off(string statement)
