@@ -69,8 +69,10 @@ public sealed class SafetyLayerTests(SqlServerFixture sql)
     {
         await using var app = new McpApp(sql.ReaderConnectionString).WithoutValidator();
 
-        await app.CallAsync("run_query", new { sql = "SELECT 1; DELETE FROM rental.Rentals" });
+        var reply = await app.CallAsync("run_query", new { sql = "SELECT 1; DELETE FROM rental.Rentals" });
 
+        Assert.True(reply.IsError);
+        Assert.Equal("permission_denied: The database login is not allowed to do this.", reply.Text);
         Assert.Equal(5000, await sql.ScalarAsync<int>("SELECT COUNT(*) FROM rental.Rentals"));
     }
 
