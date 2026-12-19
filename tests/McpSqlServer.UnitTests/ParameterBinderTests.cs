@@ -1,7 +1,11 @@
 using System.Data;
 using System.Text.Json;
+using McpSqlServer.Audit;
 using McpSqlServer.Execution;
+using McpSqlServer.Validation;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace McpSqlServer.UnitTests;
 
@@ -102,6 +106,41 @@ public sealed class ParameterBinderTests
         using var command = new SqlCommand();
 
         Assert.Equal(string.Empty, ParameterBinder.Declare(command.Parameters));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Invalid_parameters_are_rejected_before_opening_a_connection(bool explain)
+    {
+        var service = new QueryService(
+            TestPolicy.Validator(),
+            new UnexpectedConnectionFactory(),
+            Options.Create(TestPolicy.Options()),
+            NullLogger<QueryService>.Instance);
+        var parameters = Parse("""{"value":[]}""");
+        var audit = new AuditScope();
+        var cancellation = TestContext.Current.CancellationToken;
+
+        var error = await Assert.ThrowsAsync<ToolCallException>(async () =>
+        {
+            if (explain)
+            {
+                await service.ExplainAsync(audit, "SELECT 1", parameters, cancellation);
+            }
+            else
+            {
+                await service.RunAsync(audit, "SELECT 1", parameters, 0, null, cancellation);
+            }
+        });
+
+        Assert.Equal(RejectionReason.InvalidParameter, error.Reason);
+    }
+
+    private sealed class UnexpectedConnectionFactory : ISqlConnectionFactory
+    {
+        public Task<SqlConnection> OpenAsync(CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Invalid parameters must not open a connection.");
     }
 
     private static Dictionary<string, JsonElement> Parse(string json) => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!;
