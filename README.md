@@ -286,7 +286,7 @@ The sample database adds one more database-side layer for the personal data: the
 
 **What the server does not protect against.**
 
-- **No authentication on HTTP.** Anyone who can reach the port can call the tools. The compose file publishes the port only on `127.0.0.1`, and the server refuses requests whose `Host` header is not on the `AllowedHosts` list (a guard against DNS rebinding from a browser). The `Origin` header is not checked. For remote use, put it behind a gateway that authenticates, or use stdio.
+- **No authentication on HTTP.** Anyone who can reach the port can call the tools. The compose file publishes the port only on `127.0.0.1`, and the server refuses requests whose `Host` header is not on the `AllowedHosts` list (a guard against DNS rebinding from a browser). Requests without `Origin` are allowed. If supplied, the origin must use HTTP or HTTPS with `localhost`, `127.0.0.1` or `[::1]` on any port. Other origins get `403 Forbidden`. For remote use, put it behind a gateway that authenticates, or use stdio.
 - **One login for all callers.** There is no per-user permission. Every client sees what `mcp_reader` sees.
 - **Everything the login may read can reach the model.** After that, the MCP client decides where the data goes. Do not allow schemas that hold data the model must not see.
 - **Instructions inside data.** A text column can contain "ignore your rules and ...". The server returns it as data. The client must treat tool results as untrusted.

@@ -134,6 +134,19 @@ public sealed class RunQueryTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task Money_and_smallmoney_are_returned_as_numbers()
+    {
+        await using var app = new McpApp(sql.ReaderConnectionString);
+
+        var reply = await app.CallAsync("run_query", new { sql = "SELECT CAST(12.3456 AS money) AS Price, CAST(1.5 AS smallmoney) AS Fee" });
+
+        Assert.False(reply.IsError);
+        var row = reply.Data.GetProperty("rows")[0];
+        Assert.Equal(12.3456m, row[0].GetDecimal());
+        Assert.Equal(1.5m, row[1].GetDecimal());
+    }
+
+    [Fact]
     public async Task A_decimal_with_38_digits_keeps_every_digit()
     {
         await using var app = new McpApp(sql.ReaderConnectionString);

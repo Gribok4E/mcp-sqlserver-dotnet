@@ -49,15 +49,16 @@ internal sealed partial class QueryService(
 
         var take = Math.Min(Math.Min(pageSize ?? _options.DefaultPageSize, _options.MaxPageSize), _options.MaxRows - offset);
 
+        await using var command = CreateCommand(audit, statement, parameters);
         using var deadline = StartDeadline(cancellationToken);
         try
         {
             await using var connection = await connections.OpenAsync(deadline.Token);
+            command.Connection = connection;
             await SetOptionAsync(connection, string.Create(CultureInfo.InvariantCulture, $"SET TEXTSIZE {(_options.MaxCellCharacters + 1) * 2}"), deadline.Token);
             await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, deadline.Token);
             try
             {
-                await using var command = CreateCommand(audit, connection, statement, parameters);
                 command.Transaction = transaction;
                 var result = await ReadPageAsync(command, statement, offset, take, deadline.Token);
                 audit.RowCount = result.RowCount;
@@ -149,13 +150,15 @@ internal sealed partial class QueryService(
     {
         var statement = Validate(audit, sql);
 
+        await using var command = CreateCommand(audit, statement, parameters);
+        command.CommandText = ParameterBinder.Declare(command.Parameters) + statement.Sql;
+        command.Parameters.Clear();
+
         using var deadline = StartDeadline(cancellationToken);
         try
         {
             await using var connection = await connections.OpenAsync(deadline.Token);
-            await using var command = CreateCommand(audit, connection, statement, parameters);
-            command.CommandText = ParameterBinder.Declare(command.Parameters) + statement.Sql;
-            command.Parameters.Clear();
+            command.Connection = connection;
 
             await SetOptionAsync(connection, "SET SHOWPLAN_XML ON", deadline.Token);
             try
@@ -218,9 +221,9 @@ internal sealed partial class QueryService(
         return result.Statement ?? throw audit.Reject(result.Reason!.Value, result.Message!);
     }
 
-    private SqlCommand CreateCommand(AuditScope audit, SqlConnection connection, ValidatedStatement statement, IReadOnlyDictionary<string, JsonElement>? parameters)
+    private SqlCommand CreateCommand(AuditScope audit, ValidatedStatement statement, IReadOnlyDictionary<string, JsonElement>? parameters)
     {
-        var command = new SqlCommand(statement.Sql, connection)
+        var command = new SqlCommand(statement.Sql)
         {
             CommandType = CommandType.Text,
             CommandTimeout = _options.CommandTimeoutSeconds,
